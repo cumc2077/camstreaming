@@ -1,0 +1,15 @@
+{
+  "name": "camstream-server",
+  "version": "1.0.0",
+  "description": "Real-time camera streaming server via WebSocket and MJPEG",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "jmuxer": "^2.1.1",
+    "ws": "^8.18.0"
+  }
+}
