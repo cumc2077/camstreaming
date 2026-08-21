@@ -1,7 +1,7 @@
 {
-  "name": "camstream-server",
+  "name": "camstream-boat-server",
   "version": "1.0.0",
-  "description": "Real-time camera streaming server via WebSocket and MJPEG",
+  "description": "Unified RC Boat GPS & Mobile Camera Live Streaming Server",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
