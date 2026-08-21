@@ -82,12 +82,313 @@ const btnTrimPlus = document.getElementById('btnTrimPlus');
 const btnTrimReset = document.getElementById('btnTrimReset');
 const btnEmergencyStop = document.getElementById('btnEmergencyStop');
 
+// Mobile & Language Controls
+const btnToggleCockpit = document.getElementById('btnToggleCockpit');
+const btnTopFullscreen = document.getElementById('btnTopFullscreen');
+const btnLangToggle = document.getElementById('btnLangToggle');
+const langLabel = document.getElementById('langLabel');
+
+// i18n DOM Element References
+const txtLayoutFpv = document.getElementById('txtLayoutFpv');
+const txtLayoutMap = document.getElementById('txtLayoutMap');
+const txtLayoutSplit = document.getElementById('txtLayoutSplit');
+const txtOfflineWait = document.getElementById('txtOfflineWait');
+const txtOfflineDesc = document.getElementById('txtOfflineDesc');
+const lblBrightness = document.getElementById('lblBrightness');
+const lblContrast = document.getElementById('lblContrast');
+const lblSaturate = document.getElementById('lblSaturate');
+const presetNormal = document.getElementById('presetNormal');
+const presetNight = document.getElementById('presetNight');
+const presetBw = document.getElementById('presetBw');
+const presetInvert = document.getElementById('presetInvert');
+const txtMapLock = document.getElementById('txtMapLock');
+const txtMapHome = document.getElementById('txtMapHome');
+const txtMapClear = document.getElementById('txtMapClear');
+const lblGps = document.getElementById('lblGps');
+const lblHomeDist = document.getElementById('lblHomeDist');
+const lblPing = document.getElementById('lblPing');
+const lblThrottle = document.getElementById('lblThrottle');
+const lblSteering = document.getElementById('lblSteering');
+const lblTrim = document.getElementById('lblTrim');
+const txtModalTitle = document.getElementById('txtModalTitle');
+const txtModalSecApp = document.getElementById('txtModalSecApp');
+const txtModalAppDesc = document.getElementById('txtModalAppDesc');
+const txtModalSecGuide = document.getElementById('txtModalSecGuide');
+const txtGuidePad = document.getElementById('txtGuidePad');
+const txtGuideKb = document.getElementById('txtGuideKb');
+const txtGuideCam = document.getElementById('txtGuideCam');
+
 // Modal Info
 const infoModal = document.getElementById('infoModal');
 const btnInfoModal = document.getElementById('btnInfoModal');
 const btnCloseModal = document.getElementById('btnCloseModal');
 const btnConfirmModal = document.getElementById('btnConfirmModal');
 const ipAddressList = document.getElementById('ipAddressList');
+
+// ──────────────────────────── 2.5. Internationalization (i18n) ────────────────────────────
+const I18N = {
+  vi: {
+    page_title: 'BoatCam Cockpit FPV - Thuyền RC & Camera',
+    srv_title: 'Server WebSocket',
+    esp_title: 'ESP32 Điều khiển Thuyền & GPS',
+    cam_title: 'Camera H.264 Android',
+    pad_title: 'Tay cầm Gamepad/PS4',
+    
+    layout_fpv: 'FPV',
+    layout_fpv_title: 'Camera FPV Chính',
+    layout_map: 'Bản đồ',
+    layout_map_title: 'Bản đồ GPS Chính',
+    layout_split: 'Chia đôi',
+    layout_split_title: 'Chia đôi màn hình',
+    toggle_cockpit_title: 'Ẩn/Hiện Bảng chỉ số',
+    fullscreen_title: 'Toàn màn hình',
+    exit_fullscreen_title: 'Thoát toàn màn hình',
+    lang_toggle_title: 'Chuyển sang Tiếng Anh (English)',
+    info_modal_title: 'Thông tin kết nối & Trợ giúp',
+
+    offline_wait: 'Đang chờ luồng Camera FPV...',
+    offline_desc: 'Mở app <strong>CamStream</strong> trên điện thoại và bấm <strong>Stream</strong>',
+    copy_btn: '📋 Copy',
+    copied_alert: '📋 Đã sao chép WebSocket URL!',
+
+    rec_phone_start: 'Ghi Phone',
+    rec_phone_stop: 'Dừng Phone',
+    rec_phone_title: 'Ghi video MP4 gốc trên điện thoại',
+    rec_web_start: 'Ghi Web',
+    rec_web_stop: 'Dừng Web',
+    rec_web_title: 'Ghi video WebM trên trình duyệt',
+    snap_title: 'Chụp ảnh khung hình',
+    flash_title: 'Đèn Flash điện thoại',
+    flip_title: 'Đổi camera trước/sau',
+    filter_title: 'Bộ lọc màu FPV',
+    fs_cam_title: 'Toàn màn hình FPV',
+
+    filter_bright: 'Độ sáng',
+    filter_contrast: 'Độ tương phản',
+    filter_saturate: 'Độ bão hòa',
+    preset_normal: 'Chuẩn',
+    preset_night: 'Night',
+    preset_bw: 'B&W',
+    preset_invert: 'Invert',
+
+    map_lock: 'Khóa Thuyền',
+    map_lock_title: 'Tập trung vào vị trí thuyền',
+    map_home: 'HOME',
+    map_home_title: 'Đặt vị trí Home Point hiện tại',
+    map_clear: 'Xóa vết',
+    map_clear_title: 'Xóa đường vẽ di chuyển',
+    pip_expand_video: 'Mở rộng Video chính',
+    pip_expand_map: 'Mở rộng Bản đồ chính',
+
+    tele_gps: 'GPS',
+    tele_home: 'VỀ HOME',
+    tele_ping: 'PING',
+    tele_throttle: 'GA',
+    tele_steering: 'LÁI',
+    tele_trim: 'TRIM',
+    tele_stop: '🛑 STOP',
+    tele_stop_title: 'Ngắt ga khẩn cấp (Phím Space)',
+
+    gps_waiting: 'Đang chờ...',
+    gps_copied: '📋 Đã sao chép tọa độ GPS vào bộ nhớ tạm!',
+    no_gps_alert: 'Chưa nhận được tọa độ GPS từ ESP32!',
+    home_set_alert: '🎯 Đã lưu Home Point:',
+    rec_saved_phone: '🎉 Đã lưu video chất lượng gốc trực tiếp trên bộ nhớ điện thoại (thư mục Movies/CamStream)!',
+    rec_error_phone: 'Lỗi ghi hình trên điện thoại: ',
+
+    modal_title: 'ℹ️ Thông tin Trạm Điều khiển Cockpit',
+    modal_sec_app: '📱 Kết nối Ứng dụng Android CamStream',
+    modal_app_desc: 'Nhập địa chỉ sau vào app <strong>CamStream</strong> trên điện thoại:',
+    modal_sec_guide: '🎮 Hướng dẫn điều khiển Thuyền',
+    modal_guide_pad: '<strong>Tay cầm PS4 / Gamepad:</strong> Cần trái/L2 = Ga, Cần phải (Rx) = Lái.',
+    modal_guide_kb: '<strong>Bàn phím PC:</strong> Phím <code>W / S</code> = Tăng/Giảm Ga, Phím <code>A / D</code> = Lái Trái/Phải, Phím <code>Space</code> = Phanh an toàn, Phím <code>H</code> = Set Home.',
+    modal_guide_cam: '<strong>Đèn & Camera Phone:</strong> Bật đèn pha, đổi camera trước/sau, hoặc ghi hình MP4 từ thanh công cụ nổi.',
+    modal_confirm: 'Đã hiểu'
+  },
+  en: {
+    page_title: 'BoatCam Cockpit FPV - RC Boat & Camera',
+    srv_title: 'WebSocket Server',
+    esp_title: 'ESP32 Boat Controller & GPS',
+    cam_title: 'Android H.264 Camera',
+    pad_title: 'PS4 / Gamepad Controller',
+
+    layout_fpv: 'FPV',
+    layout_fpv_title: 'FPV Main Camera',
+    layout_map: 'Map',
+    layout_map_title: 'GPS Main Map',
+    layout_split: 'Split',
+    layout_split_title: 'Split Screen View',
+    toggle_cockpit_title: 'Toggle Telemetry Ribbon',
+    fullscreen_title: 'Fullscreen',
+    exit_fullscreen_title: 'Exit Fullscreen',
+    lang_toggle_title: 'Switch to Vietnamese (Tiếng Việt)',
+    info_modal_title: 'Connection Info & Help',
+
+    offline_wait: 'Waiting for FPV Camera Stream...',
+    offline_desc: 'Open <strong>CamStream</strong> app on phone and tap <strong>Stream</strong>',
+    copy_btn: '📋 Copy',
+    copied_alert: '📋 WebSocket URL copied to clipboard!',
+
+    rec_phone_start: 'Phone Rec',
+    rec_phone_stop: 'Stop Phone',
+    rec_phone_title: 'Record original MP4 directly on phone',
+    rec_web_start: 'Web Rec',
+    rec_web_stop: 'Stop Web',
+    rec_web_title: 'Record WebM video in browser',
+    snap_title: 'Capture Snapshot',
+    flash_title: 'Toggle Phone Flashlight',
+    flip_title: 'Flip Front/Back Camera',
+    filter_title: 'FPV Color Filters',
+    fs_cam_title: 'FPV Fullscreen',
+
+    filter_bright: 'Brightness',
+    filter_contrast: 'Contrast',
+    filter_saturate: 'Saturation',
+    preset_normal: 'Normal',
+    preset_night: 'Night',
+    preset_bw: 'B&W',
+    preset_invert: 'Invert',
+
+    map_lock: 'Lock Boat',
+    map_lock_title: 'Center view on boat position',
+    map_home: 'HOME',
+    map_home_title: 'Set current position as Home Point',
+    map_clear: 'Clear Trail',
+    map_clear_title: 'Clear movement trail on map',
+    pip_expand_video: 'Expand Main Video',
+    pip_expand_map: 'Expand Main Map',
+
+    tele_gps: 'GPS',
+    tele_home: 'HOME DIST',
+    tele_ping: 'PING',
+    tele_throttle: 'THROTTLE',
+    tele_steering: 'STEER',
+    tele_trim: 'TRIM',
+    tele_stop: '🛑 STOP',
+    tele_stop_title: 'Emergency Stop (Spacebar)',
+
+    gps_waiting: 'Waiting...',
+    gps_copied: '📋 GPS coordinates copied to clipboard!',
+    no_gps_alert: 'No GPS coordinates received from ESP32 yet!',
+    home_set_alert: '🎯 Home Point saved at:',
+    rec_saved_phone: '🎉 Original video saved directly to phone storage (Movies/CamStream folder)!',
+    rec_error_phone: 'Phone recording error: ',
+
+    modal_title: 'ℹ️ Cockpit Station Information',
+    modal_sec_app: '📱 Connect Android CamStream App',
+    modal_app_desc: 'Enter the following URL in <strong>CamStream</strong> app on phone:',
+    modal_sec_guide: '🎮 Boat Control Instructions',
+    modal_guide_pad: '<strong>PS4 / Gamepad:</strong> Left stick / L2 = Throttle, Right stick (Rx) = Steering.',
+    modal_guide_kb: '<strong>PC Keyboard:</strong> <code>W / S</code> = Throttle Up/Down, <code>A / D</code> = Steer Left/Right, <code>Space</code> = Emergency Brake, <code>H</code> = Set Home.',
+    modal_guide_cam: '<strong>Phone Cam & Lights:</strong> Toggle flashlight, switch camera, or record MP4 from floating tool pill.',
+    modal_confirm: 'Got it'
+  }
+};
+
+let currentLang = localStorage.getItem('cockpit_lang') || 'vi';
+
+function t(key) {
+  const dict = I18N[currentLang] || I18N.vi;
+  return dict[key] || key;
+}
+
+function applyLanguage(lang) {
+  currentLang = lang === 'en' ? 'en' : 'vi';
+  localStorage.setItem('cockpit_lang', currentLang);
+  document.documentElement.lang = currentLang;
+
+  const dict = I18N[currentLang];
+  document.title = dict.page_title;
+
+  // Language button label shows the NEXT language you can switch to
+  if (langLabel) langLabel.textContent = currentLang === 'vi' ? 'EN' : 'VI';
+  if (btnLangToggle) btnLangToggle.title = dict.lang_toggle_title;
+
+  // Status pills
+  const pillSrv = document.getElementById('pillServer');
+  const pillEsp = document.getElementById('pillEsp32');
+  const pillCam = document.getElementById('pillCamera');
+  const pillPad = document.getElementById('pillGamepad');
+  if (pillSrv) pillSrv.title = dict.srv_title;
+  if (pillEsp) pillEsp.title = dict.esp_title;
+  if (pillCam) pillCam.title = dict.cam_title;
+  if (pillPad) pillPad.title = dict.pad_title;
+
+  // Layout switcher
+  if (txtLayoutFpv) txtLayoutFpv.textContent = dict.layout_fpv;
+  if (btnLayoutPipVideo) btnLayoutPipVideo.title = dict.layout_fpv_title;
+  if (txtLayoutMap) txtLayoutMap.textContent = dict.layout_map;
+  if (btnLayoutPipMap) btnLayoutPipMap.title = dict.layout_map_title;
+  if (txtLayoutSplit) txtLayoutSplit.textContent = dict.layout_split;
+  if (btnLayoutSplit) btnLayoutSplit.title = dict.layout_split_title;
+
+  // Action icons
+  if (btnToggleCockpit) btnToggleCockpit.title = dict.toggle_cockpit_title;
+  if (btnTopFullscreen) {
+    const isFs = isFullscreenActive();
+    btnTopFullscreen.title = isFs ? dict.exit_fullscreen_title : dict.fullscreen_title;
+  }
+  if (btnInfoModal) btnInfoModal.title = dict.info_modal_title;
+
+  // Offline radar overlay
+  if (txtOfflineWait) txtOfflineWait.textContent = dict.offline_wait;
+  if (txtOfflineDesc) txtOfflineDesc.innerHTML = dict.offline_desc;
+
+  // Camera floating buttons
+  if (btnPhoneRecord) {
+    btnPhoneRecord.title = dict.rec_phone_title;
+    btnPhoneRecordText.textContent = isPhoneRecording ? dict.rec_phone_stop : dict.rec_phone_start;
+  }
+  if (btnWebRecord) {
+    btnWebRecord.title = dict.rec_web_title;
+    btnWebRecordText.textContent = isWebRecording ? dict.rec_web_stop : dict.rec_web_start;
+  }
+  if (btnSnapshot) btnSnapshot.title = dict.snap_title;
+  if (btnToggleFlash) btnToggleFlash.title = dict.flash_title;
+  if (btnFlipCamera) btnFlipCamera.title = dict.flip_title;
+  if (btnFilters) btnFilters.title = dict.filter_title;
+  if (btnFullscreen) btnFullscreen.title = dict.fs_cam_title;
+  if (btnPipExpandVideo) btnPipExpandVideo.title = dict.pip_expand_video;
+  if (btnPipExpandMap) btnPipExpandMap.title = dict.pip_expand_map;
+
+  // Filters panel
+  if (lblBrightness) lblBrightness.textContent = dict.filter_bright;
+  if (lblContrast) lblContrast.textContent = dict.filter_contrast;
+  if (lblSaturate) lblSaturate.textContent = dict.filter_saturate;
+  if (presetNormal) presetNormal.textContent = dict.preset_normal;
+  if (presetNight) presetNight.textContent = dict.preset_night;
+  if (presetBw) presetBw.textContent = dict.preset_bw;
+  if (presetInvert) presetInvert.textContent = dict.preset_invert;
+
+  // Map controls
+  if (txtMapLock) txtMapLock.textContent = dict.map_lock;
+  if (btnCenterBoat) btnCenterBoat.title = dict.map_lock_title;
+  if (txtMapHome) txtMapHome.textContent = dict.map_home;
+  if (btnSetHome) btnSetHome.title = dict.map_home_title;
+  if (txtMapClear) txtMapClear.textContent = dict.map_clear;
+  if (btnClearTrail) btnClearTrail.title = dict.map_clear_title;
+
+  // Telemetry strip
+  if (lblGps) lblGps.textContent = dict.tele_gps;
+  if (lblHomeDist) lblHomeDist.textContent = dict.tele_home;
+  if (lblPing) lblPing.textContent = dict.tele_ping;
+  if (lblThrottle) lblThrottle.textContent = dict.tele_throttle;
+  if (lblSteering) lblSteering.textContent = dict.tele_steering;
+  if (lblTrim) lblTrim.textContent = dict.tele_trim;
+  if (btnEmergencyStop) {
+    btnEmergencyStop.title = dict.tele_stop_title;
+  }
+
+  // Modal
+  if (txtModalTitle) txtModalTitle.textContent = dict.modal_title;
+  if (txtModalSecApp) txtModalSecApp.textContent = dict.modal_sec_app;
+  if (txtModalAppDesc) txtModalAppDesc.innerHTML = dict.modal_app_desc;
+  if (txtModalSecGuide) txtModalSecGuide.textContent = dict.modal_sec_guide;
+  if (txtGuidePad) txtGuidePad.innerHTML = dict.modal_guide_pad;
+  if (txtGuideKb) txtGuideKb.innerHTML = dict.modal_guide_kb;
+  if (txtGuideCam) txtGuideCam.innerHTML = dict.modal_guide_cam;
+  if (btnConfirmModal) btnConfirmModal.textContent = dict.modal_confirm;
+}
 
 // ──────────────────────────── 3. State Variables ────────────────────────────
 let ws = null;
@@ -288,19 +589,19 @@ function handleJsonMessage(msg) {
     if (rec.isRecording) {
       isPhoneRecording = true;
       btnPhoneRecord.classList.add('recording');
-      btnPhoneRecordText.textContent = 'Dừng Phone';
+      btnPhoneRecordText.textContent = t('rec_phone_stop');
       hudPhoneRecTag.classList.remove('hidden');
       const sec = Math.floor((rec.durationMs || 0) / 1000);
       phoneRecTimer.textContent = formatSeconds(sec);
     } else {
       isPhoneRecording = false;
       btnPhoneRecord.classList.remove('recording');
-      btnPhoneRecordText.textContent = 'Ghi Phone';
+      btnPhoneRecordText.textContent = t('rec_phone_start');
       hudPhoneRecTag.classList.add('hidden');
       if (rec.uri) {
-        alert('🎉 Đã lưu video chất lượng gốc trực tiếp trên bộ nhớ điện thoại (thư mục Movies/CamStream)!');
+        alert(t('rec_saved_phone'));
       } else if (rec.error) {
-        alert('Lỗi ghi hình trên điện thoại: ' + rec.error);
+        alert(t('rec_error_phone') + rec.error);
       }
     }
   } else if (msg.type === 'error') {
@@ -391,7 +692,7 @@ function updateGpsLocation(lat, lng) {
 
 btnSetHome.addEventListener('click', () => {
   if (!currentLatLng) {
-    alert('Chưa nhận được tọa độ GPS từ ESP32!');
+    alert(t('no_gps_alert'));
     return;
   }
 
@@ -409,7 +710,7 @@ btnSetHome.addEventListener('click', () => {
   }
 
   homeLinePolyline.setLatLngs([homeLatLng, currentLatLng]);
-  alert(`🎯 Đã lưu Home Point: ${homeLatLng.lat.toFixed(5)}, ${homeLatLng.lng.toFixed(5)}`);
+  alert(`${t('home_set_alert')} ${homeLatLng.lat.toFixed(5)}, ${homeLatLng.lng.toFixed(5)}`);
 });
 
 btnCenterBoat.addEventListener('click', () => {
@@ -429,7 +730,7 @@ btnClearTrail.addEventListener('click', () => {
 itemGps.addEventListener('click', () => {
   if (currentLatLng) {
     navigator.clipboard.writeText(`${currentLatLng.lat},${currentLatLng.lng}`);
-    alert('📋 Đã sao chép tọa độ GPS vào bộ nhớ tạm!');
+    alert(t('gps_copied'));
   }
 });
 
@@ -665,7 +966,7 @@ function startWebRecording() {
 
   mediaRecorder.start(1000);
   isWebRecording = true;
-  btnWebRecordText.textContent = 'Dừng Web';
+  btnWebRecordText.textContent = t('rec_web_stop');
   hudWebRecTag.classList.remove('hidden');
   webRecStartTime = Date.now();
   webRecTimerInterval = setInterval(() => {
@@ -679,7 +980,7 @@ function stopWebRecording() {
     mediaRecorder.stop();
   }
   isWebRecording = false;
-  btnWebRecordText.textContent = 'Ghi Web';
+  btnWebRecordText.textContent = t('rec_web_start');
   hudWebRecTag.classList.add('hidden');
   clearInterval(webRecTimerInterval);
 }
@@ -736,13 +1037,66 @@ presetButtons.forEach(btn => {
   });
 });
 
-btnFullscreen.addEventListener('click', () => {
-  if (!document.fullscreenElement) {
-    document.documentElement.requestFullscreen().catch(err => console.error(err));
+function isFullscreenActive() {
+  return !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
+}
+
+function toggleFullscreen() {
+  if (!isFullscreenActive()) {
+    const docEl = document.documentElement;
+    const reqFs = docEl.requestFullscreen || docEl.webkitRequestFullscreen || docEl.mozRequestFullScreen || docEl.msRequestFullscreen;
+    if (reqFs) {
+      reqFs.call(docEl).catch(err => console.warn('Fullscreen error:', err));
+    }
   } else {
-    document.exitFullscreen();
+    const exitFs = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen || document.msExitFullscreen;
+    if (exitFs) {
+      exitFs.call(document).catch(err => console.warn('Exit fullscreen error:', err));
+    }
   }
+}
+
+function updateFullscreenUI() {
+  const isFs = isFullscreenActive();
+  
+  if (btnTopFullscreen) {
+    btnTopFullscreen.classList.toggle('active', isFs);
+    const iconEnter = btnTopFullscreen.querySelector('.icon-enter-fs');
+    const iconExit = btnTopFullscreen.querySelector('.icon-exit-fs');
+    if (iconEnter) iconEnter.classList.toggle('hidden', isFs);
+    if (iconExit) iconExit.classList.toggle('hidden', !isFs);
+    btnTopFullscreen.setAttribute('title', isFs ? t('exit_fullscreen_title') : t('fullscreen_title'));
+  }
+
+  if (btnFullscreen) {
+    btnFullscreen.classList.toggle('active', isFs);
+    btnFullscreen.setAttribute('title', isFs ? t('exit_fullscreen_title') : t('fs_cam_title'));
+  }
+
+  setTimeout(() => {
+    if (map) map.invalidateSize();
+  }, 300);
+}
+
+if (btnTopFullscreen) {
+  btnTopFullscreen.addEventListener('click', toggleFullscreen);
+}
+
+if (btnFullscreen) {
+  btnFullscreen.addEventListener('click', toggleFullscreen);
+}
+
+['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(evt => {
+  document.addEventListener(evt, updateFullscreenUI);
 });
+
+// Language Switcher Event
+if (btnLangToggle) {
+  btnLangToggle.addEventListener('click', () => {
+    const nextLang = currentLang === 'vi' ? 'en' : 'vi';
+    applyLanguage(nextLang);
+  });
+}
 
 // ──────────────────────────── 9. Layout Management ────────────────────────────
 function setLayout(layoutClass) {
@@ -761,6 +1115,17 @@ btnLayoutPipMap.addEventListener('click', () => setLayout('layout-pip-map'));
 btnLayoutSplit.addEventListener('click', () => setLayout('layout-split'));
 btnPipExpandVideo.addEventListener('click', () => setLayout('layout-pip-video'));
 btnPipExpandMap.addEventListener('click', () => setLayout('layout-pip-map'));
+
+// Toggle Cockpit Telemetry Bar (Mobile Fullscreen FPV)
+if (btnToggleCockpit) {
+  btnToggleCockpit.addEventListener('click', () => {
+    const isCollapsed = document.body.classList.toggle('cockpit-collapsed');
+    btnToggleCockpit.classList.toggle('active', isCollapsed);
+    setTimeout(() => {
+      if (map) map.invalidateSize();
+    }, 350);
+  });
+}
 
 // ──────────────────────────── 10. Info Modal & LAN IPs ────────────────────────────
 async function loadNetworkInfo() {
@@ -797,7 +1162,7 @@ btnConfirmModal.addEventListener('click', () => infoModal.classList.add('hidden'
 
 btnCopyQuickWs.addEventListener('click', () => {
   navigator.clipboard.writeText(quickWsUrl.textContent);
-  alert('📋 Đã sao chép WebSocket URL!');
+  alert(t('copied_alert'));
 });
 
 function formatSeconds(sec) {
@@ -806,8 +1171,20 @@ function formatSeconds(sec) {
   return `${m}:${s}`;
 }
 
+// Responsive resize & orientation handling for Leaflet map
+window.addEventListener('resize', () => {
+  if (map) map.invalidateSize();
+});
+
+window.addEventListener('orientationchange', () => {
+  setTimeout(() => {
+    if (map) map.invalidateSize();
+  }, 350);
+});
+
 // ──────────────────────────── Initialization ────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
+  applyLanguage(currentLang);
   initH264Player();
   initLeafletMap();
   connectWebSocket();
