@@ -150,6 +150,7 @@ const I18N = {
     offline_desc: 'Mở app <strong>CamStream</strong> trên điện thoại và bấm <strong>Stream</strong>',
     copy_btn: '📋 Copy',
     copied_alert: '📋 Đã sao chép WebSocket URL!',
+    copy_failed: '⚠️ Không sao chép được, hãy copy thủ công',
 
     rec_phone_start: 'Ghi Phone',
     rec_phone_stop: 'Dừng Phone',
@@ -195,6 +196,9 @@ const I18N = {
     home_set_alert: '🎯 Đã lưu Home Point:',
     rec_saved_phone: '🎉 Đã lưu video chất lượng gốc trực tiếp trên bộ nhớ điện thoại (thư mục Movies/CamStream)!',
     rec_error_phone: 'Lỗi ghi hình trên điện thoại: ',
+    rec_error_web: 'Lỗi ghi hình trên trình duyệt: ',
+    rec_unsupported: 'Trình duyệt này không hỗ trợ ghi hình.',
+    no_video_alert: 'Chưa có hình để chụp/ghi.',
 
     modal_title: 'ℹ️ Thông tin Trạm Điều khiển Cockpit',
     modal_sec_app: '📱 Kết nối Ứng dụng Android CamStream',
@@ -228,6 +232,7 @@ const I18N = {
     offline_desc: 'Open <strong>CamStream</strong> app on phone and tap <strong>Stream</strong>',
     copy_btn: '📋 Copy',
     copied_alert: '📋 WebSocket URL copied to clipboard!',
+    copy_failed: '⚠️ Copy failed, please copy manually',
 
     rec_phone_start: 'Phone Rec',
     rec_phone_stop: 'Stop Phone',
@@ -273,6 +278,9 @@ const I18N = {
     home_set_alert: '🎯 Home Point saved at:',
     rec_saved_phone: '🎉 Original video saved directly to phone storage (Movies/CamStream folder)!',
     rec_error_phone: 'Phone recording error: ',
+    rec_error_web: 'Browser recording error: ',
+    rec_unsupported: 'Browser recording is not supported here.',
+    no_video_alert: 'No video available to capture or record.',
 
     modal_title: 'ℹ️ Cockpit Station Information',
     modal_sec_app: '📱 Connect Android CamStream App',
@@ -289,7 +297,9 @@ let currentLang = localStorage.getItem('cockpit_lang') || 'vi';
 
 function t(key) {
   const dict = I18N[currentLang] || I18N.vi;
-  return dict[key] || key;
+  // Fall back to Vietnamese before the raw key, so a key missing from one dictionary
+  // still renders as text rather than an identifier.
+  return dict[key] || I18N.vi[key] || key;
 }
 
 function applyLanguage(lang) {
@@ -398,7 +408,6 @@ let h264Player = null;
 let clientFrameCount = 0;
 let clientByteCount = 0;
 let lastFpsCalcTime = performance.now();
-let lastLatencyCalc = 0;
 let isFlashActive = false;
 let isPhoneRecording = false;
 let isWebRecording = false;
@@ -406,6 +415,17 @@ let mediaRecorder = null;
 let recordedChunks = [];
 let webRecTimerInterval = null;
 let webRecStartTime = 0;
+let lastRecordingUrl = null;
+
+// WebSocket reconnect backoff
+let reconnectAttempt = 0;
+let reconnectTimer = null;
+const RECONNECT_BASE_MS = 1000;
+const RECONNECT_MAX_MS = 15000;
+
+// Tracks whether the phone is currently streaming, so the decoder can be reset when a new
+// stream starts rather than being fed a second SPS/PPS on a stale MediaSource.
+let streamerWasOnline = false;
 
 // Boat Steering Trim
 const TRIM_STORAGE_KEY = 'boat-steering-trim-us';
@@ -453,12 +473,13 @@ let lockBoatView = true;
 // ──────────────────────────── 4. H.264 Player Setup ────────────────────────────
 function initH264Player() {
   if (!H264Player.isSupported()) {
-    console.warn('[H264] WebCodecs/MSE not supported in this browser.');
+    console.warn('[H264] MediaSource/JMuxer not available in this browser.');
     return;
   }
 
   h264Player = new H264Player(streamCanvas, streamVideo);
 
+  // Fires only on real metadata/resize events now, not once per decoded frame.
   h264Player.onResolutionDetected = (width, height) => {
     hudResolution.textContent = `${width} × ${height}`;
     applyVideoFilters();
@@ -472,7 +493,7 @@ function initH264Player() {
     if (elapsed >= 1.0) {
       const fps = Math.round((clientFrameCount / elapsed) * 10) / 10;
       const kbps = Math.round((clientByteCount * 8) / (elapsed * 1000));
-      
+
       hudFps.textContent = `${fps.toFixed(1)} FPS`;
       hudBitrate.textContent = `${kbps} Kbps`;
 
@@ -487,6 +508,11 @@ function initH264Player() {
 
 // ──────────────────────────── 5. WebSocket Connection ────────────────────────────
 function connectWebSocket() {
+  if (reconnectTimer !== null) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   const wsUrl = `${protocol}//${window.location.host}`;
   quickWsUrl.textContent = wsUrl;
@@ -496,14 +522,13 @@ function connectWebSocket() {
 
   ws.onopen = () => {
     console.log('[WS] Connected to Server');
+    reconnectAttempt = 0;
     dotServer.className = 'indicator active';
 
-    // 1. Register as Web Client in binary protocol: [0x10, 0x02]
+    // Register as a web client. The server treats the binary and JSON forms as the same
+    // registration, so one is enough; sending both replayed the SPS/PPS twice per load.
     const regBuf = new Uint8Array([OP_REGISTER, ROLE_WEB]);
     ws.send(regBuf.buffer);
-
-    // 2. Also register via JSON for streamer command routing
-    ws.send(JSON.stringify({ type: 'register', role: 'viewer' }));
 
     // Send saved steering trim
     sendSteeringTrim();
@@ -537,10 +562,12 @@ function connectWebSocket() {
       // ── Phone H.264 Video Stream (0x01 config or 0x02 frame) ──
       if (firstByte === 0x01 || firstByte === 0x02) {
         clientByteCount += buffer.byteLength;
+        // Mark online first: this is what triggers the decoder reset on a new stream, and
+        // resetting after feeding would throw away the config packet we just handed over.
+        setCameraOnline(true);
         if (h264Player) {
           h264Player.processPacket(buffer);
         }
-        setCameraOnline(true);
         return;
       }
 
@@ -556,15 +583,26 @@ function connectWebSocket() {
   };
 
   ws.onclose = () => {
-    console.log('[WS] Disconnected. Reconnecting in 2s...');
     dotServer.className = 'indicator';
     dotEsp32.className = 'indicator';
+    dotGamepad.className = gamepadIdx !== null ? 'indicator active' : 'indicator';
     setCameraOnline(false);
-    setTimeout(connectWebSocket, 2000);
+
+    // Exponential backoff with jitter. A flat 2s retry hammers a server that is down and
+    // produces a thundering herd when several cockpits reconnect together.
+    const delay = Math.min(
+      RECONNECT_BASE_MS * Math.pow(2, Math.min(reconnectAttempt, 4)),
+      RECONNECT_MAX_MS
+    );
+    const jittered = Math.round(delay * (0.75 + Math.random() * 0.5));
+    reconnectAttempt++;
+    console.log(`[WS] Disconnected. Reconnecting in ${jittered}ms...`);
+    reconnectTimer = setTimeout(connectWebSocket, jittered);
   };
 
   ws.onerror = (err) => {
     console.error('[WS] Error:', err);
+    // onclose fires next and owns the reconnect scheduling.
     ws.close();
   };
 }
@@ -611,18 +649,50 @@ function handleJsonMessage(msg) {
 
 function setCameraOnline(online, name = 'Android Camera') {
   if (online) {
+    // A fresh stream needs a fresh decoder: the new SPS/PPS may describe a different
+    // resolution, which a reused MediaSource can stall on.
+    if (!streamerWasOnline && h264Player) {
+      h264Player.reset();
+    }
+    streamerWasOnline = true;
     dotCamera.className = 'indicator active';
     cameraOfflineOverlay.classList.add('hidden');
     hudLiveTag.classList.remove('hidden');
     hudCameraName.textContent = name;
   } else {
+    streamerWasOnline = false;
     dotCamera.className = 'indicator';
     cameraOfflineOverlay.classList.remove('hidden');
     hudLiveTag.classList.add('hidden');
   }
 }
 
-// Ping interval â€” measure round-trip latency to ESP32 every 500ms
+/** Copies text with a real success/failure path; clipboard is unavailable on insecure origins. */
+async function copyToClipboard(text, successMessage) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      alert(successMessage);
+      return;
+    }
+    // http://<lan-ip> is not a secure context, which is exactly how this cockpit is served.
+    const helper = document.createElement('textarea');
+    helper.value = text;
+    helper.setAttribute('readonly', '');
+    helper.style.position = 'fixed';
+    helper.style.opacity = '0';
+    document.body.appendChild(helper);
+    helper.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(helper);
+    alert(ok ? successMessage : `${t('copy_failed')}: ${text}`);
+  } catch (err) {
+    console.warn('[Clipboard] copy failed:', err);
+    alert(`${t('copy_failed')}: ${text}`);
+  }
+}
+
+// Ping interval — measure round-trip latency to ESP32 every 500ms
 setInterval(() => {
   if (ws && ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 512) {
     pingView.setUint32(1, Date.now() >>> 0, false);
@@ -632,12 +702,17 @@ setInterval(() => {
 
 // ──────────────────────────── 6. Leaflet GPS Satellite Map ────────────────────────────
 function initLeafletMap() {
-  map = L.map('map', { zoomControl: false }).setView([16.82, 107.19], 15);
+  map = L.map('map', { zoomControl: false, preferCanvas: true }).setView([16.82, 107.19], 15);
 
-  L.tileLayer('http://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+  // Protocol-relative: a hardcoded http:// URL is blocked as mixed content when the
+  // cockpit is served over HTTPS, leaving the map blank.
+  L.tileLayer('//{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
     maxZoom: 20,
     subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
-    attribution: '© Google Satellite'
+    attribution: '© Google Satellite',
+    // Keep tiles cached across pans instead of re-fetching them.
+    keepBuffer: 4,
+    updateWhenIdle: true,
   }).addTo(map);
 
   const boatIcon = L.divIcon({
@@ -729,8 +804,7 @@ btnClearTrail.addEventListener('click', () => {
 
 itemGps.addEventListener('click', () => {
   if (currentLatLng) {
-    navigator.clipboard.writeText(`${currentLatLng.lat},${currentLatLng.lng}`);
-    alert(t('gps_copied'));
+    copyToClipboard(`${currentLatLng.lat},${currentLatLng.lng}`, t('gps_copied'));
   }
 });
 
@@ -895,9 +969,20 @@ btnEmergencyStop.addEventListener('click', () => {
 });
 
 // Telemetry Display loop
+let shownThrottle = null;
+let shownSteering = null;
+
 function telemetryDisplayLoop() {
-  rcThrottleValue.innerHTML = `${displayThrottle} <small>µs</small>`;
-  rcSteeringValue.innerHTML = `${displaySteering} <small>µs</small>`;
+  // Only touch the DOM when a value actually changed; this ran two innerHTML writes per
+  // frame, which forces a parse and layout ~60 times a second for static numbers.
+  if (displayThrottle !== shownThrottle) {
+    shownThrottle = displayThrottle;
+    rcThrottleValue.innerHTML = `${displayThrottle} <small>µs</small>`;
+  }
+  if (displaySteering !== shownSteering) {
+    shownSteering = displaySteering;
+    rcSteeringValue.innerHTML = `${displaySteering} <small>µs</small>`;
+  }
   requestAnimationFrame(telemetryDisplayLoop);
 }
 requestAnimationFrame(telemetryDisplayLoop);
@@ -922,20 +1007,29 @@ btnPhoneRecord.addEventListener('click', () => {
 });
 
 btnSnapshot.addEventListener('click', () => {
-  const target = streamCanvas.width > 0 ? streamCanvas : streamVideo;
-  if (!target) return;
+  if (!h264Player || !h264Player.drawToCanvas()) {
+    alert(t('no_video_alert'));
+    return;
+  }
 
   const snapCanvas = document.createElement('canvas');
-  snapCanvas.width = target.videoWidth || target.width || 1920;
-  snapCanvas.height = target.videoHeight || target.height || 1080;
+  snapCanvas.width = streamCanvas.width;
+  snapCanvas.height = streamCanvas.height;
   const snapCtx = snapCanvas.getContext('2d');
-  snapCtx.filter = getComputedStyle(target).filter;
-  snapCtx.drawImage(target, 0, 0, snapCanvas.width, snapCanvas.height);
+  snapCtx.filter = getComputedStyle(streamVideo).filter;
+  snapCtx.drawImage(streamCanvas, 0, 0, snapCanvas.width, snapCanvas.height);
 
-  const a = document.createElement('a');
-  a.href = snapCanvas.toDataURL('image/png');
-  a.download = `BoatCam_Snapshot_${Date.now()}.png`;
-  a.click();
+  // toBlob + object URL instead of toDataURL: a 1080p PNG data URI is a multi-megabyte
+  // string that has to be built and held in memory in one piece.
+  snapCanvas.toBlob((blob) => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `BoatCam_Snapshot_${Date.now()}.png`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }, 'image/png');
 });
 
 btnWebRecord.addEventListener('click', () => {
@@ -947,21 +1041,76 @@ btnWebRecord.addEventListener('click', () => {
 });
 
 function startWebRecording() {
+  if (!h264Player) return;
+  if (!h264Player.drawToCanvas()) {
+    alert(t('no_video_alert'));
+    return;
+  }
+
+  // captureStream needs the canvas continuously updated, so the mirror loop runs only
+  // for the duration of the recording rather than for the page's lifetime.
+  h264Player.setCanvasSyncEnabled(true);
+
   const stream = streamCanvas.captureStream(30);
   recordedChunks = [];
-  mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+
+  // Prefer VP9/VP8 explicitly; bare 'video/webm' is rejected by some browsers.
+  const candidates = [
+    'video/webm;codecs=vp9',
+    'video/webm;codecs=vp8',
+    'video/webm',
+  ];
+  const mimeType = candidates.find(
+    (type) => window.MediaRecorder && MediaRecorder.isTypeSupported(type)
+  );
+  if (!mimeType) {
+    alert(t('rec_unsupported'));
+    h264Player.setCanvasSyncEnabled(false);
+    return;
+  }
+
+  try {
+    mediaRecorder = new MediaRecorder(stream, { mimeType });
+  } catch (err) {
+    console.error('[WebRec] MediaRecorder failed:', err);
+    alert(`${t('rec_error_web')}${err.message}`);
+    h264Player.setCanvasSyncEnabled(false);
+    return;
+  }
 
   mediaRecorder.ondataavailable = (e) => {
     if (e.data.size > 0) recordedChunks.push(e.data);
   };
 
   mediaRecorder.onstop = () => {
-    const blob = new Blob(recordedChunks, { type: 'video/webm' });
-    const url = URL.createObjectURL(blob);
+    // Stop mirroring as soon as the recording ends.
+    if (h264Player) h264Player.setCanvasSyncEnabled(false);
+    stream.getTracks().forEach((track) => track.stop());
+
+    const blob = new Blob(recordedChunks, { type: mimeType });
+    // Release the chunks; they were pinning the whole recording in memory indefinitely.
+    recordedChunks = [];
+
+    if (lastRecordingUrl) URL.revokeObjectURL(lastRecordingUrl);
+    lastRecordingUrl = URL.createObjectURL(blob);
+
     const a = document.createElement('a');
-    a.href = url;
+    a.href = lastRecordingUrl;
     a.download = `BoatCam_WebRec_${Date.now()}.webm`;
     a.click();
+
+    // Revoke once the download has been handed to the browser, so the blob can be freed.
+    setTimeout(() => {
+      if (lastRecordingUrl) {
+        URL.revokeObjectURL(lastRecordingUrl);
+        lastRecordingUrl = null;
+      }
+    }, 30_000);
+  };
+
+  mediaRecorder.onerror = (e) => {
+    console.error('[WebRec] error:', e.error);
+    stopWebRecording();
   };
 
   mediaRecorder.start(1000);
@@ -978,11 +1127,16 @@ function startWebRecording() {
 function stopWebRecording() {
   if (mediaRecorder && mediaRecorder.state !== 'inactive') {
     mediaRecorder.stop();
+  } else if (h264Player) {
+    h264Player.setCanvasSyncEnabled(false);
   }
   isWebRecording = false;
   btnWebRecordText.textContent = t('rec_web_start');
   hudWebRecTag.classList.add('hidden');
-  clearInterval(webRecTimerInterval);
+  if (webRecTimerInterval !== null) {
+    clearInterval(webRecTimerInterval);
+    webRecTimerInterval = null;
+  }
 }
 
 // Filters & Presets
@@ -1161,8 +1315,7 @@ btnCloseModal.addEventListener('click', () => infoModal.classList.add('hidden'))
 btnConfirmModal.addEventListener('click', () => infoModal.classList.add('hidden'));
 
 btnCopyQuickWs.addEventListener('click', () => {
-  navigator.clipboard.writeText(quickWsUrl.textContent);
-  alert(t('copied_alert'));
+  copyToClipboard(quickWsUrl.textContent, t('copied_alert'));
 });
 
 function formatSeconds(sec) {
