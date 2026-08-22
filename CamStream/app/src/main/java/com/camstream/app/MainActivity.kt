@@ -1,6 +1,7 @@
 package com.camstream.app
 
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -14,6 +15,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // The screen locking mid-stream tears down the camera; a streaming viewfinder is
+        // inherently a foreground, screen-on activity.
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
             CamStreamTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {

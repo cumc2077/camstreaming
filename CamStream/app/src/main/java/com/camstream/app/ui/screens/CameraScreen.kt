@@ -69,8 +69,21 @@ fun CameraScreen(
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
-        hasCameraPermission = permissions[Manifest.permission.CAMERA] == true
-        hasAudioPermission = permissions[Manifest.permission.RECORD_AUDIO] == true
+        // Re-read from the system rather than trusting the result map: a key that is absent
+        // (because it was already granted) would otherwise be recorded as denied.
+        hasCameraPermission = permissions[Manifest.permission.CAMERA]
+            ?: (ContextCompat.checkSelfPermission(
+                context, Manifest.permission.CAMERA
+            ) == PackageManager.PERMISSION_GRANTED)
+        hasAudioPermission = permissions[Manifest.permission.RECORD_AUDIO]
+            ?: (ContextCompat.checkSelfPermission(
+                context, Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED)
+    }
+
+    // Recording enables audio only when granted; withAudioEnabled() throws otherwise.
+    LaunchedEffect(hasAudioPermission) {
+        viewModel.hasAudioPermission = hasAudioPermission
     }
 
     // Request permissions on first launch
@@ -101,6 +114,8 @@ fun CameraScreen(
                     videoCapture = it
                     viewModel.activeVideoCapture = it
                 },
+                onCameraReady = { viewModel.activeCamera = it },
+                onAnalysisResolution = { w, h -> viewModel.onAnalysisResolution(w, h) },
             )
 
             // ─────────── Top overlay: Status ───────────
@@ -115,6 +130,7 @@ fun CameraScreen(
                     connectionState = uiState.connectionState,
                     isStreaming = uiState.isStreaming,
                     currentFps = uiState.currentFps,
+                    droppedFrames = uiState.droppedFrames,
                 )
 
                 // Status message below indicator

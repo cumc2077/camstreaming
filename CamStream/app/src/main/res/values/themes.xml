@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.CamStream" parent="android:Theme.Material.Light.NoActionBar">
+    <!-- Dark platform theme with a matching window background. The previous Light parent
+         produced a white flash on cold start before the dark Compose theme took over. -->
+    <style name="Theme.CamStream" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/dark_background</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>
