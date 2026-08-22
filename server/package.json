@@ -3,13 +3,20 @@
   "version": "1.0.0",
   "description": "Unified RC Boat GPS & Mobile Camera Live Streaming Server",
   "main": "server.js",
+  "private": true,
+  "engines": {
+    "node": ">=18.0.0"
+  },
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "dev": "node --watch server.js",
+    "check": "node --check server.js && node --check public/app.js && node --check public/h264-player.js"
   },
   "dependencies": {
-    "express": "^4.21.2",
-    "jmuxer": "^2.1.1",
-    "ws": "^8.18.0"
+    "express": "4.22.2",
+    "ws": "8.21.3"
+  },
+  "devDependencies": {
+    "jmuxer": "2.1.1"
   }
 }
