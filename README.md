@@ -204,3 +204,7 @@ Created by cumc2077
 ---
 
 **Last Updated**: August 2026
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
